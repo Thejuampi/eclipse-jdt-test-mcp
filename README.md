@@ -48,7 +48,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"ping"}' | java -jar plugins/org.jdttest.
 
 ## MCP Tools
 
-The server exposes **11 tools** for project management, test execution, and compilation:
+The server exposes **12 tools** for project management, test execution, and compilation:
 
 ### Project Management
 
@@ -289,119 +289,6 @@ Get code coverage for a class using JaCoCo.
 
 // 6. Unload when done
 {"name": "unload_project", "arguments": {}}
-```
-    "coverage": false
-  }
-}
-```
-
-### Test Discovery
-
-#### 5. list_tests
-
-List all discovered test classes and methods.
-
-**Parameters:**
-- `projectPath` (string, optional): Path to the project root (defaults to current directory)
-
-**Example:**
-```json
-{
-  "name": "list_tests",
-  "arguments": {
-    "projectPath": "/path/to/your/project"
-  }
-}
-```
-
-#### 6. get_test_class_info
-
-Get metadata about a test class.
-
-**Parameters:**
-- `className` (string, required): Fully qualified class name
-
-**Example:**
-```json
-{
-  "name": "get_test_class_info",
-  "arguments": {
-    "className": "com.example.CalculatorTest"
-  }
-}
-```
-
-### Compilation
-
-#### 7. compile_project
-
-Compile entire Java project.
-
-**Parameters:**
-- `projectPath` (string, optional): Path to the project root (defaults to current directory)
-- `classpath` (array, optional): Additional classpath entries
-
-**Example:**
-```json
-{
-  "name": "compile_project",
-  "arguments": {
-    "projectPath": "/path/to/your/project",
-    "classpath": ["lib/dependency.jar"]
-  }
-}
-```
-
-#### 8. compile_source
-
-Compile Java source files using Eclipse JDT.
-
-**Parameters:**
-- `sourcePath` (string, required): Path to the Java source file or directory
-- `classpath` (array, optional): Classpath entries for compilation
-
-**Example:**
-```json
-{
-  "name": "compile_source",
-  "arguments": {
-    "sourcePath": "src/main/java/com/example",
-    "classpath": ["lib/dependency.jar"]
-  }
-}
-```
-
-### Results & Coverage
-
-#### 9. get_test_results
-
-Get results of the last test run.
-
-**Parameters:** None
-
-**Example:**
-```json
-{
-  "name": "get_test_results",
-  "arguments": {}
-}
-```
-
-#### 10. get_coverage
-
-Get code coverage for a class using JaCoCo.
-
-**Parameters:**
-- `className` (string, required): Fully qualified class name to get coverage for
-
-**Example:**
-```json
-{
-  "name": "get_coverage",
-  "arguments": {
-    "className": "com.example.Calculator"
-  }
-}
 ```
 
 ## Project Structure
