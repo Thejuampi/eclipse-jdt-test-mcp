@@ -13,15 +13,21 @@ A Model Context Protocol (MCP) server that provides fast Java test execution and
 
 ## Requirements
 
-- Java 21
+- Java 21+
 - Gradle 8.0+
 
 ## Building
 
 ```bash
-cd G:/dev/repos/eclipse-jdt-test-mcp
-./gradlew.bat :plugins:org.jdttest.mcp.core:fatJar
+# Clone the repository
+git clone https://github.com/Thejuampi/eclipse-jdt-test-mcp.git
+cd eclipse-jdt-test-mcp
+
+# Build the fat JAR
+./gradlew :plugins:org.jdttest.mcp.core:fatJar
 ```
+
+**Windows users:** Use `gradlew.bat` instead of `./gradlew`
 
 The fat JAR will be created at:
 ```
@@ -101,7 +107,7 @@ Run ALL tests in the project.
 {
   "name": "run_all_tests",
   "arguments": {
-    "projectPath": "G:/dev/repos/memris",
+    "projectPath": "/path/to/your/project",
     "coverage": false
   }
 }
@@ -140,7 +146,7 @@ List all discovered test classes and methods.
 {
   "name": "list_tests",
   "arguments": {
-    "projectPath": "G:/dev/repos/memris"
+    "projectPath": "/path/to/your/project"
   }
 }
 ```
@@ -177,7 +183,7 @@ Compile entire Java project.
 {
   "name": "compile_project",
   "arguments": {
-    "projectPath": "G:/dev/repos/memris",
+    "projectPath": "/path/to/your/project",
     "classpath": ["lib/dependency.jar"]
   }
 }
@@ -303,14 +309,18 @@ To use this server with Claude Code or another MCP client, create a configuratio
     "command": "java",
     "args": [
       "-jar",
-      "G:/dev/repos/eclipse-jdt-test-mcp/plugins/org.jdttest.mcp.core/build/libs/org.jdttest.mcp.core-all.jar"
+      "/absolute/path/to/eclipse-jdt-test-mcp/plugins/org.jdttest.mcp.core/build/libs/org.jdttest.mcp.core-all.jar"
     ],
     "env": {
-      "JAVA_HOME": "C:/Program Files/Microsoft/jdk-21.0.7.6-hotspot"
+      "JAVA_HOME": "/path/to/java21"
     }
   }
 }
 ```
+
+**Replace the paths above with your actual paths:**
+- `/absolute/path/to/eclipse-jdt-test-mcp/` - Where you cloned this repository
+- `/path/to/java21` - Your Java 21+ installation directory
 
 ### Add to `.claude/settings.local.json` permissions:
 
@@ -341,7 +351,11 @@ To use this server with Claude Code or another MCP client, create a configuratio
 ### Run Tests
 
 ```bash
-./gradlew.bat test
+# Linux/macOS
+./gradlew test
+
+# Windows
+gradlew.bat test
 ```
 
 ### Integration Tests
@@ -354,23 +368,32 @@ The project includes comprehensive integration tests in `MCPServerIntegrationTes
 
 ## Known Limitations
 
-1. **Multi-module Projects**: `list_tests` scans standard paths (`src/test/java`) and may not find tests in submodules
+1. **Multi-module Projects**: `list_tests` scans standard paths (`src/test/java`) and may not find tests in submodules without additional configuration
 
 2. **Test Discovery**: `run_all_tests` and `run_test_pattern` use package selectors that may not discover all tests without proper classpath configuration
 
-3. **Classpath Dependencies**: Projects must provide dependencies via `classpath` parameter or have classes pre-compiled
+3. **Classpath Dependencies**: Projects must provide dependencies via `classpath` parameter or have classes pre-compiled and available on the classpath
 
 4. **Coverage Collection**: JaCoCo integration is basic - full coverage reports require compiled classes on classpath
 
-## Tested Projects
+## Usage Tips
 
-| Project | Type | Tests | Status |
-|---------|------|-------|--------|
-| memris | Maven | 10+ | Compile errors (missing internal deps) |
-| horoscopos | Maven | 1 | Compile errors (missing Spring/Jackson) |
-| training-coach | Maven | 15+ | Compile errors (Java version issues) |
+### For Best Results
 
-**Note**: Compilation errors are expected behavior when project dependencies aren't provided via the `classpath` parameter. The MCP server correctly identifies missing imports and dependencies.
+1. **Pre-compile your project** using Maven/Gradle before running tests
+2. **Provide classpath** with all dependencies for compilation tools
+3. **Use absolute paths** for project paths to avoid resolution issues
+4. **Framework compatibility**: Tools work with JUnit 4, JUnit 5, TestNG, and other frameworks
+
+### Typical Workflow
+
+```bash
+# 1. Build your project first (with Maven or Gradle)
+mvn clean compile test-compile
+
+# 2. Use the MCP server to run tests
+# The compiled classes will be on the classpath and tests will run
+```
 
 ## Development
 
