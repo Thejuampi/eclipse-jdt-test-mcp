@@ -48,11 +48,44 @@ echo '{"jsonrpc":"2.0","id":1,"method":"ping"}' | java -jar plugins/org.jdttest.
 
 ## MCP Tools
 
-The server exposes **10 tools** for test execution and compilation:
+The server exposes **11 tools** for project management, test execution, and compilation:
+
+### Project Management
+
+#### 1. load_project
+
+Load a Java project for testing. **Must be called before other project operations.**
+
+**Parameters:**
+- `path` (string, required): Path to the project root
+
+**Example:**
+```json
+{
+  "name": "load_project",
+  "arguments": {
+    "path": "/path/to/your/project"
+  }
+}
+```
+
+#### 2. unload_project
+
+Unload the current project and release resources.
+
+**Parameters:** None
+
+**Example:**
+```json
+{
+  "name": "unload_project",
+  "arguments": {}
+}
+```
 
 ### Core Test Execution
 
-#### 1. run_test
+#### 3. run_test
 
 Run a specific test method.
 
@@ -73,18 +106,15 @@ Run a specific test method.
 }
 ```
 
-#### 2. run_tests
+#### 4. run_tests
 
-Run tests - either a specific class or all tests in a project.
+Run tests - either a specific class or all tests in the loaded project.
 
 **Parameters:**
 - `className` (string, optional): Fully qualified class name of the test class
-- `projectPath` (string, optional): Path to the project root (defaults to current directory)
 - `coverage` (boolean, optional): Whether to collect code coverage (default: false)
 
-**Either** `className` **or** `projectPath` **should be provided**.
-
-**Examples:**
+**Example:**
 ```json
 // Run a specific test class
 {
@@ -94,38 +124,31 @@ Run tests - either a specific class or all tests in a project.
   }
 }
 
-// Run all tests in a project
+// Run all tests in the loaded project
 {
   "name": "run_tests",
-  "arguments": {
-    "projectPath": "/path/to/your/project"
-  }
+  "arguments": {}
 }
 ```
 
-### Batch Test Operations
+#### 5. run_all_tests
 
-#### 3. run_all_tests
-
-Convenience alias for `run_tests` with `projectPath`. Runs all tests in the project.
+Run ALL tests in the loaded project.
 
 **Parameters:**
-- `projectPath` (string, optional): Path to the project root (defaults to current directory)
 - `coverage` (boolean, optional): Whether to collect code coverage (default: false)
 
 **Example:**
 ```json
 {
   "name": "run_all_tests",
-  "arguments": {
-    "projectPath": "/path/to/your/project"
-  }
+  "arguments": {}
 }
 ```
 
-#### 4. run_test_pattern
+#### 6. run_test_pattern
 
-Run tests matching a name/regex pattern.
+Run tests matching a name/regex pattern in the loaded project.
 
 **Parameters:**
 - `pattern` (string, required): Name pattern (supports wildcards: * and ?)
@@ -137,6 +160,136 @@ Run tests matching a name/regex pattern.
   "name": "run_test_pattern",
   "arguments": {
     "pattern": "*Integration*",
+    "coverage": false
+  }
+}
+```
+
+### Test Discovery
+
+#### 7. list_tests
+
+List all discovered test classes and methods in the loaded project.
+
+**Parameters:** None
+
+**Example:**
+```json
+{
+  "name": "list_tests",
+  "arguments": {}
+}
+```
+
+#### 8. get_test_class_info
+
+Get metadata about a test class.
+
+**Parameters:**
+- `className` (string, required): Fully qualified class name
+
+**Example:**
+```json
+{
+  "name": "get_test_class_info",
+  "arguments": {
+    "className": "com.example.CalculatorTest"
+  }
+}
+```
+
+### Compilation
+
+#### 9. compile_project
+
+Compile the loaded Java project.
+
+**Parameters:**
+- `classpath` (array, optional): Additional classpath entries
+
+**Example:**
+```json
+{
+  "name": "compile_project",
+  "arguments": {
+    "classpath": ["lib/dependency.jar"]
+  }
+}
+```
+
+#### 10. compile_source
+
+Compile Java source files using Eclipse JDT.
+
+**Parameters:**
+- `sourcePath` (string, required): Path to the Java source file or directory
+- `classpath` (array, optional): Classpath entries for compilation
+
+**Example:**
+```json
+{
+  "name": "compile_source",
+  "arguments": {
+    "sourcePath": "src/main/java/com/example",
+    "classpath": ["lib/dependency.jar"]
+  }
+}
+```
+
+### Results & Coverage
+
+#### 11. get_test_results
+
+Get results of the last test run.
+
+**Parameters:** None
+
+**Example:**
+```json
+{
+  "name": "get_test_results",
+  "arguments": {}
+}
+```
+
+#### 12. get_coverage
+
+Get code coverage for a class using JaCoCo.
+
+**Parameters:**
+- `className` (string, required): Fully qualified class name to get coverage for
+
+**Example:**
+```json
+{
+  "name": "get_coverage",
+  "arguments": {
+    "className": "com.example.Calculator"
+  }
+}
+```
+
+## Typical Usage Workflow
+
+```json
+// 1. Load your project
+{"name": "load_project", "arguments": {"path": "/path/to/project"}}
+
+// 2. List available tests
+{"name": "list_tests", "arguments": {}}
+
+// 3. Run a specific test
+{"name": "run_test", "arguments": {"className": "com.example.MyTest", "methodName": "testSomething"}}
+
+// 4. Run all tests
+{"name": "run_all_tests", "arguments": {}}
+
+// 5. Get results
+{"name": "get_test_results", "arguments": {}}
+
+// 6. Unload when done
+{"name": "unload_project", "arguments": {}}
+```
     "coverage": false
   }
 }

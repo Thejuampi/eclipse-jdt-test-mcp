@@ -78,6 +78,11 @@ public class MCPServer {
     private final AtomicBoolean running;
 
     /**
+     * The currently loaded project path.
+     */
+    private volatile String currentProjectPath;
+
+    /**
      * Creates a new MCP server.
      */
     public MCPServer() {
@@ -86,6 +91,7 @@ public class MCPServer {
         this.resultStore = new TestResultStore();
         this.testRunner = new TestRunner(resultStore);
         this.running = new AtomicBoolean(true);
+        this.currentProjectPath = null;
     }
 
     /**
@@ -103,6 +109,7 @@ public class MCPServer {
         this.resultStore = resultStore;
         this.testRunner = testRunner;
         this.running = new AtomicBoolean(true);
+        this.currentProjectPath = null;
     }
 
     /**
@@ -288,6 +295,28 @@ public class MCPServer {
         JsonObject result = new JsonObject();
 
         switch (toolName) {
+            case "load_project": {
+                String projectPath = arguments.has("path") ?
+                    arguments.get("path").getAsString() : null;
+
+                if (projectPath == null) {
+                    throw new IllegalArgumentException("path is required");
+                }
+
+                this.currentProjectPath = projectPath;
+                result.addProperty("success", true);
+                result.addProperty("message", "Project loaded: " + projectPath);
+                break;
+            }
+
+            case "unload_project": {
+                String unloadedPath = this.currentProjectPath;
+                this.currentProjectPath = null;
+                result.addProperty("success", true);
+                result.addProperty("message", "Project unloaded: " + (unloadedPath != null ? unloadedPath : "(no project was loaded)"));
+                break;
+            }
+
             case "run_test": {
                 String className = arguments.has("className") ?
                     arguments.get("className").getAsString() : null;
@@ -309,8 +338,6 @@ public class MCPServer {
             case "run_tests": {
                 String className = arguments.has("className") ?
                     arguments.get("className").getAsString() : null;
-                String projectPath = arguments.has("projectPath") ?
-                    arguments.get("projectPath").getAsString() : ".";
                 boolean withCoverage = arguments.has("coverage") &&
                     arguments.get("coverage").getAsBoolean();
 
@@ -319,8 +346,11 @@ public class MCPServer {
                     // Run specific class
                     summary = testRunner.runClass(className, withCoverage);
                 } else {
-                    // Run all tests in project
-                    summary = testRunner.runAllTests(projectPath);
+                    // Run all tests in loaded project
+                    if (currentProjectPath == null) {
+                        throw new IllegalArgumentException("No project loaded. Use load_project first.");
+                    }
+                    summary = testRunner.runAllTests(currentProjectPath);
                 }
 
                 result.addProperty("success", true);
@@ -328,19 +358,52 @@ public class MCPServer {
                 break;
             }
 
-            case "get_test_results": {
-                TestResult.TestResultsSummary summary = resultStore.getLastResults();
-                if (summary != null) {
-                    result.addProperty("success", true);
-                    result.addProperty("data", summary.toJson());
-                } else {
-                    result.addProperty("success", true);
-                    result.addProperty("data", "{\"message\":\"No test results available\"}");
+            case "run_all_tests": {
+                if (currentProjectPath == null) {
+                    throw new IllegalArgumentException("No project loaded. Use load_project first.");
                 }
+
+                boolean withCoverage = arguments.has("coverage") &&
+                    arguments.get("coverage").getAsBoolean();
+
+                TestResult.TestResultsSummary summary = testRunner.runAllTests(currentProjectPath);
+                result.addProperty("success", true);
+                result.addProperty("data", summary.toJson());
                 break;
             }
 
-            case "get_coverage": {
+            case "run_test_pattern": {
+                if (currentProjectPath == null) {
+                    throw new IllegalArgumentException("No project loaded. Use load_project first.");
+                }
+
+                String pattern = arguments.has("pattern") ?
+                    arguments.get("pattern").getAsString() : null;
+                boolean withCoverage = arguments.has("coverage") &&
+                    arguments.get("coverage").getAsBoolean();
+
+                if (pattern == null) {
+                    throw new IllegalArgumentException("pattern is required");
+                }
+
+                TestResult.TestResultsSummary summary = testRunner.runTestPattern(pattern, withCoverage);
+                result.addProperty("success", true);
+                result.addProperty("data", summary.toJson());
+                break;
+            }
+
+            case "list_tests": {
+                if (currentProjectPath == null) {
+                    throw new IllegalArgumentException("No project loaded. Use load_project first.");
+                }
+
+                com.google.gson.JsonArray tests = testRunner.listTests(currentProjectPath);
+                result.addProperty("success", true);
+                result.add("data", tests);
+                break;
+            }
+
+            case "get_test_class_info": {
                 String className = arguments.has("className") ?
                     arguments.get("className").getAsString() : null;
 
@@ -348,12 +411,27 @@ public class MCPServer {
                     throw new IllegalArgumentException("className is required");
                 }
 
-                // Note: This would require access to the CoverageAgent
-                // For now, return a basic response
-                CoverageData coverage = new CoverageData();
-                coverage.setClassName(className);
+                String classInfo = testRunner.getTestClassInfo(className);
                 result.addProperty("success", true);
-                result.addProperty("data", coverage.toJson());
+                result.addProperty("data", classInfo);
+                break;
+            }
+
+            case "compile_project": {
+                if (currentProjectPath == null) {
+                    throw new IllegalArgumentException("No project loaded. Use load_project first.");
+                }
+
+                List<String> classpath = new ArrayList<>();
+                if (arguments.has("classpath") && arguments.get("classpath").isJsonArray()) {
+                    arguments.getAsJsonArray("classpath").forEach(elem -> {
+                        classpath.add(elem.getAsString());
+                    });
+                }
+
+                CompilationResult compilationResult = compiler.compile(currentProjectPath, classpath);
+                result.addProperty("success", true);
+                result.addProperty("data", compilationResult.toJson());
                 break;
             }
 
@@ -378,47 +456,19 @@ public class MCPServer {
                 break;
             }
 
-            case "run_all_tests": {
-                // Run all tests in the project
-                String projectPath = arguments.has("projectPath") ?
-                    arguments.get("projectPath").getAsString() : ".";  // Default to current directory
-
-                TestResult.TestResultsSummary summary = testRunner.runAllTests(projectPath);
-                result.addProperty("success", true);
-                result.addProperty("data", summary.toJson());
-                break;
-            }
-
-            case "run_test_pattern": {
-                // Run tests matching a pattern
-                String pattern = arguments.has("pattern") ?
-                    arguments.get("pattern").getAsString() : null;
-                boolean withCoverage = arguments.has("coverage") &&
-                    arguments.get("coverage").getAsBoolean();
-
-                if (pattern == null) {
-                    throw new IllegalArgumentException("pattern is required");
+            case "get_test_results": {
+                TestResult.TestResultsSummary summary = resultStore.getLastResults();
+                if (summary != null) {
+                    result.addProperty("success", true);
+                    result.addProperty("data", summary.toJson());
+                } else {
+                    result.addProperty("success", true);
+                    result.addProperty("data", "{\"message\":\"No test results available\"}");
                 }
-
-                TestResult.TestResultsSummary summary = testRunner.runTestPattern(pattern, withCoverage);
-                result.addProperty("success", true);
-                result.addProperty("data", summary.toJson());
                 break;
             }
 
-            case "list_tests": {
-                // List all discovered tests
-                String projectPath = arguments.has("projectPath") ?
-                    arguments.get("projectPath").getAsString() : ".";  // Default to current directory
-
-                com.google.gson.JsonArray tests = testRunner.listTests(projectPath);
-                result.addProperty("success", true);
-                result.add("data", tests);
-                break;
-            }
-
-            case "get_test_class_info": {
-                // Get metadata about a test class
+            case "get_coverage": {
                 String className = arguments.has("className") ?
                     arguments.get("className").getAsString() : null;
 
@@ -426,26 +476,10 @@ public class MCPServer {
                     throw new IllegalArgumentException("className is required");
                 }
 
-                String classInfo = testRunner.getTestClassInfo(className);
+                CoverageData coverage = new CoverageData();
+                coverage.setClassName(className);
                 result.addProperty("success", true);
-                result.addProperty("data", classInfo);
-                break;
-            }
-
-            case "compile_project": {
-                // Compile entire project
-                String projectPath = arguments.has("projectPath") ?
-                    arguments.get("projectPath").getAsString() : ".";  // Default to current directory
-                List<String> classpath = new ArrayList<>();
-                if (arguments.has("classpath") && arguments.get("classpath").isJsonArray()) {
-                    arguments.getAsJsonArray("classpath").forEach(elem -> {
-                        classpath.add(elem.getAsString());
-                    });
-                }
-
-                CompilationResult compilationResult = compiler.compile(projectPath, classpath);
-                result.addProperty("success", true);
-                result.addProperty("data", compilationResult.toJson());
+                result.addProperty("data", coverage.toJson());
                 break;
             }
 
@@ -481,6 +515,28 @@ public class MCPServer {
     JsonObject getToolsDefinition() {
         JsonObject tools = new JsonObject();
 
+        // load_project tool - Load a project for subsequent operations
+        JsonObject loadProject = new JsonObject();
+        loadProject.addProperty("name", "load_project");
+        loadProject.addProperty("description", "Load a Java project for testing. Must be called before other project operations.");
+        JsonObject loadProjectInput = new JsonObject();
+        loadProjectInput.addProperty("type", "object");
+        JsonObject loadProjectProps = new JsonObject();
+        addStringProperty(loadProjectProps, "path", "Path to the project root");
+        loadProjectInput.add("properties", loadProjectProps);
+        loadProjectInput.add("required", createJsonArray(List.of("path")));
+        loadProject.add("inputSchema", loadProjectInput);
+        tools.add("load_project", loadProject);
+
+        // unload_project tool - Release project resources
+        JsonObject unloadProject = new JsonObject();
+        unloadProject.addProperty("name", "unload_project");
+        unloadProject.addProperty("description", "Unload the current project and release resources");
+        JsonObject unloadProjectInput = new JsonObject();
+        unloadProjectInput.addProperty("type", "object");
+        unloadProject.add("inputSchema", unloadProjectInput);
+        tools.add("unload_project", unloadProject);
+
         // run_test tool (generic, framework-agnostic)
         JsonObject runTest = new JsonObject();
         runTest.addProperty("name", "run_test");
@@ -496,37 +552,35 @@ public class MCPServer {
         runTest.add("inputSchema", runTestInput);
         tools.add("run_test", runTest);
 
-        // run_tests tool - Can run specific class OR all tests in project
+        // run_tests tool - Run specific class or all tests in loaded project
         JsonObject runClass = new JsonObject();
         runClass.addProperty("name", "run_tests");
-        runClass.addProperty("description", "Run tests - either a specific class or all tests in a project");
+        runClass.addProperty("description", "Run tests - either a specific class or all tests in the loaded project");
         JsonObject runClassInput = new JsonObject();
         runClassInput.addProperty("type", "object");
         JsonObject runClassProps = new JsonObject();
-        addStringProperty(runClassProps, "className", "Fully qualified class name (optional - if not provided, uses projectPath)");
-        addStringProperty(runClassProps, "projectPath", "Path to the project root (optional, defaults to current directory)");
+        addStringProperty(runClassProps, "className", "Fully qualified class name (optional - if not provided, runs all tests)");
         addBooleanProperty(runClassProps, "coverage", "Whether to collect code coverage", false);
         runClassInput.add("properties", runClassProps);
         runClass.add("inputSchema", runClassInput);
         tools.add("run_tests", runClass);
 
-        // run_all_tests tool - Convenience alias for run_tests with projectPath
+        // run_all_tests tool - Run all tests in loaded project
         JsonObject runAllTests = new JsonObject();
         runAllTests.addProperty("name", "run_all_tests");
-        runAllTests.addProperty("description", "Run ALL tests in the project (same as run_tests with projectPath)");
+        runAllTests.addProperty("description", "Run ALL tests in the loaded project");
         JsonObject runAllTestsInput = new JsonObject();
         runAllTestsInput.addProperty("type", "object");
         JsonObject runAllTestsProps = new JsonObject();
-        addStringProperty(runAllTestsProps, "projectPath", "Path to the project root (optional, defaults to current directory)");
         addBooleanProperty(runAllTestsProps, "coverage", "Whether to collect code coverage", false);
         runAllTestsInput.add("properties", runAllTestsProps);
         runAllTests.add("inputSchema", runAllTestsInput);
         tools.add("run_all_tests", runAllTests);
 
-        // run_test_pattern tool - NEW
+        // run_test_pattern tool - Run tests matching a pattern
         JsonObject runPattern = new JsonObject();
         runPattern.addProperty("name", "run_test_pattern");
-        runPattern.addProperty("description", "Run tests matching a name/regex pattern");
+        runPattern.addProperty("description", "Run tests matching a name/regex pattern in the loaded project");
         JsonObject runPatternInput = new JsonObject();
         runPatternInput.addProperty("type", "object");
         JsonObject runPatternProps = new JsonObject();
@@ -537,19 +591,16 @@ public class MCPServer {
         runPattern.add("inputSchema", runPatternInput);
         tools.add("run_test_pattern", runPattern);
 
-        // list_tests tool - NEW
+        // list_tests tool - List tests in loaded project
         JsonObject listTests = new JsonObject();
         listTests.addProperty("name", "list_tests");
-        listTests.addProperty("description", "List all discovered test classes and methods");
+        listTests.addProperty("description", "List all discovered test classes and methods in the loaded project");
         JsonObject listTestsInput = new JsonObject();
         listTestsInput.addProperty("type", "object");
-        JsonObject listTestsProps = new JsonObject();
-        addStringProperty(listTestsProps, "projectPath", "Path to the project root (optional, defaults to current directory)");
-        listTestsInput.add("properties", listTestsProps);
         listTests.add("inputSchema", listTestsInput);
         tools.add("list_tests", listTests);
 
-        // get_test_class_info tool - NEW
+        // get_test_class_info tool - Get metadata about a test class
         JsonObject getClassInfo = new JsonObject();
         getClassInfo.addProperty("name", "get_test_class_info");
         getClassInfo.addProperty("description", "Get metadata about a test class");
@@ -562,14 +613,13 @@ public class MCPServer {
         getClassInfo.add("inputSchema", getClassInfoInput);
         tools.add("get_test_class_info", getClassInfo);
 
-        // compile_project tool - NEW
+        // compile_project tool - Compile the loaded project
         JsonObject compileProject = new JsonObject();
         compileProject.addProperty("name", "compile_project");
-        compileProject.addProperty("description", "Compile entire Java project");
+        compileProject.addProperty("description", "Compile the loaded Java project");
         JsonObject compileProjectInput = new JsonObject();
         compileProjectInput.addProperty("type", "object");
         JsonObject compileProjectProps = new JsonObject();
-        addStringProperty(compileProjectProps, "projectPath", "Path to the project root (optional, defaults to current directory)");
         addArrayProperty(compileProjectProps, "classpath", "Additional classpath entries");
         compileProjectInput.add("properties", compileProjectProps);
         compileProject.add("inputSchema", compileProjectInput);
