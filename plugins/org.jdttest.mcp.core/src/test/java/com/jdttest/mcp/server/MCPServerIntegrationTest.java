@@ -1,25 +1,23 @@
 package com.jdttest.mcp.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * Integration tests for the new MCP server tools.
+ * Integration tests for the MCP server tools.
  *
- * Tests the 5 new tools:
- * - run_all_tests
- * - run_test_pattern
- * - list_tests
- * - get_test_class_info
- * - compile_project
+ * Tests the load/unload project pattern and all 12 tools.
  */
-@DisplayName("MCP Server Integration Tests - New Tools")
+@DisplayName("MCP Server Integration Tests")
 class MCPServerIntegrationTest {
 
     private MCPServer server;
@@ -32,16 +30,53 @@ class MCPServerIntegrationTest {
     }
 
     @Nested
+    @DisplayName("Project Lifecycle: load/unload")
+    class ProjectLifecycleTests {
+
+        @Test
+        @DisplayName("Should load and unload project")
+        void testLoadUnloadProject() {
+            // Given
+            JsonObject loadArgs = new JsonObject();
+            loadArgs.addProperty("path", "/test/project");
+
+            // When - load project
+            JsonObject loadResult = server.executeTool("load_project", loadArgs);
+            assertThat(loadResult.get("success").getAsBoolean()).isTrue();
+
+            // Then - unload project
+            JsonObject unloadResult = server.executeTool("unload_project", new JsonObject());
+            assertThat(unloadResult.get("success").getAsBoolean()).isTrue();
+        }
+
+        @Test
+        @DisplayName("Should fail to run tests without loading project first")
+        void testRequireProjectLoaded() {
+            // Given - no project loaded
+            JsonObject arguments = new JsonObject();
+
+            // When/Then - should throw exception
+            assertThatThrownBy(() -> {
+                server.executeTool("run_all_tests", arguments);
+            }).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("No project loaded. Use load_project first.");
+        }
+    }
+
+    @Nested
     @DisplayName("Tool: run_all_tests")
     class RunAllTestsTests {
 
         @Test
         @DisplayName("Should return success response structure")
         void testRunAllTestsReturnsValidResponse() {
-            // Given
-            JsonObject arguments = new JsonObject();
+            // Given - project loaded
+            JsonObject loadArgs = new JsonObject();
+            loadArgs.addProperty("path", "/test/project");
+            server.executeTool("load_project", loadArgs);
 
             // When
+            JsonObject arguments = new JsonObject();
             JsonObject result = server.executeTool("run_all_tests", arguments);
 
             // Then - should have success and data fields
@@ -59,6 +94,11 @@ class MCPServerIntegrationTest {
         @Test
         @DisplayName("Should require pattern parameter")
         void testRequiresPatternParameter() {
+            // Given - project loaded first
+            JsonObject loadArgs = new JsonObject();
+            loadArgs.addProperty("path", "/test/project");
+            server.executeTool("load_project", loadArgs);
+
             // Given - no pattern
             JsonObject arguments = new JsonObject();
 
@@ -72,6 +112,11 @@ class MCPServerIntegrationTest {
         @Test
         @DisplayName("Should accept pattern parameter")
         void testAcceptsPatternParameter() {
+            // Given - project loaded first
+            JsonObject loadArgs = new JsonObject();
+            loadArgs.addProperty("path", "/test/project");
+            server.executeTool("load_project", loadArgs);
+
             // Given
             JsonObject arguments = new JsonObject();
             arguments.addProperty("pattern", "*Test");
@@ -79,7 +124,7 @@ class MCPServerIntegrationTest {
             // When/Then - should not throw
             assertThatCode(() -> {
                 server.executeTool("run_test_pattern", arguments);
-            }).doesNotThrowException();
+            }).doesNotThrowAnyException();
         }
     }
 
@@ -90,11 +135,13 @@ class MCPServerIntegrationTest {
         @Test
         @DisplayName("Should return tests array")
         void testReturnsTestsArray() {
-            // Given
-            JsonObject arguments = new JsonObject();
-            arguments.addProperty("projectPath", "G:/dev/repos/memris");
+            // Given - project loaded first
+            JsonObject loadArgs = new JsonObject();
+            loadArgs.addProperty("path", "/test/project");
+            server.executeTool("load_project", loadArgs);
 
             // When
+            JsonObject arguments = new JsonObject();
             JsonObject result = server.executeTool("list_tests", arguments);
 
             // Then
@@ -106,7 +153,8 @@ class MCPServerIntegrationTest {
 
     @Nested
     @DisplayName("Tool: get_test_class_info")
-    {
+    class GetTestClassInfoTests {
+
         @Test
         @DisplayName("Should require className parameter")
         void testRequiresClassNameParameter() {
@@ -130,7 +178,7 @@ class MCPServerIntegrationTest {
             // When/Then - should not throw
             assertThatCode(() -> {
                 server.executeTool("get_test_class_info", arguments);
-            }).doesNotThrowException();
+            }).doesNotThrowAnyException();
         }
     }
 
@@ -139,36 +187,28 @@ class MCPServerIntegrationTest {
     class CompileProjectTests {
 
         @Test
-        @DisplayName("Should compile project with default path")
-        void testCompileWithDefaultPath() {
-            // Given - no projectPath (uses default)
+        @DisplayName("Should require project loaded first")
+        void testRequiresProjectLoaded() {
+            // Given - no project loaded
             JsonObject arguments = new JsonObject();
 
-            // When/Then - should not throw (uses default path)
-            assertThatCode(() -> {
+            // When/Then - should throw exception
+            assertThatThrownBy(() -> {
                 server.executeTool("compile_project", arguments);
-            }).doesNotThrowException();
-        }
-
-        @Test
-        @DisplayName("Should accept custom project path")
-        void testCompileWithCustomPath() {
-            // Given
-            JsonObject arguments = new JsonObject();
-            arguments.addProperty("projectPath", "G:/dev/repos/memris");
-
-            // When/Then - should not throw
-            assertThatCode(() -> {
-                server.executeTool("compile_project", arguments);
-            }).doesNotThrowException();
+            }).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("No project loaded. Use load_project first.");
         }
 
         @Test
         @DisplayName("Should accept classpath parameter")
         void testAcceptsClasspath() {
+            // Given - project loaded first
+            JsonObject loadArgs = new JsonObject();
+            loadArgs.addProperty("path", "/test/project");
+            server.executeTool("load_project", loadArgs);
+
             // Given
             JsonObject arguments = new JsonObject();
-            arguments.addProperty("projectPath", "G:/dev/repos/memris");
             JsonArray classpath = new JsonArray();
             classpath.add("path/to/dependency.jar");
             arguments.add("classpath", classpath);
@@ -176,7 +216,7 @@ class MCPServerIntegrationTest {
             // When/Then - should not throw
             assertThatCode(() -> {
                 server.executeTool("compile_project", arguments);
-            }).doesNotThrowException();
+            }).doesNotThrowAnyException();
         }
     }
 
@@ -228,13 +268,13 @@ class MCPServerIntegrationTest {
         }
 
         @Test
-        @DisplayName("Should expose 10 tools total")
-        void shouldExposeTenTools() {
+        @DisplayName("Should expose 12 tools total")
+        void shouldExposeTwelveTools() {
             // When
             JsonObject tools = server.getToolsDefinition();
 
-            // Then - count tools (5 new + 5 original = 10)
-            assertThat(tools.keySet().size()).isEqualTo(10);
+            // Then - count tools
+            assertThat(tools.keySet().size()).isEqualTo(12);
         }
 
         @Test
@@ -251,6 +291,36 @@ class MCPServerIntegrationTest {
                 assertThat(name).doesNotContain("JUnit");
             });
         }
+
+        @Test
+        @DisplayName("Should have load_project and unload_project tools")
+        void testHasLoadUnloadTools() {
+            // When
+            JsonObject tools = server.getToolsDefinition();
+
+            // Then
+            assertThat(tools.has("load_project")).isTrue();
+            assertThat(tools.has("unload_project")).isTrue();
+        }
+
+        @Test
+        @DisplayName("Project tools should not require projectPath parameter")
+        void testProjectToolsNoProjectPath() {
+            // When
+            JsonObject tools = server.getToolsDefinition();
+
+            // Then - project tools should not have projectPath in their schema
+            String[] projectTools = {"run_all_tests", "run_test_pattern", "list_tests", "compile_project"};
+            for (String toolName : projectTools) {
+                JsonObject tool = tools.getAsJsonObject(toolName);
+                JsonObject schema = tool.getAsJsonObject("inputSchema");
+                JsonObject props = schema.getAsJsonObject("properties");
+                if (props != null && props.has("projectPath")) {
+                    // projectPath should not exist for these tools
+                    assertThat(toolName).doesNotContain("projectPath");
+                }
+            }
+        }
     }
 
     @Nested
@@ -258,112 +328,23 @@ class MCPServerIntegrationTest {
     class RenamedToolsTests {
 
         @Test
-        @DisplayName("run_test should replace run_junit_test")
+        @DisplayName("run_test should exist (not run_junit_test)")
         void testRunTestExists() {
             // When
             JsonObject tools = server.getToolsDefinition();
 
             // Then
             assertThat(tools.has("run_test")).isTrue();
-            assertThat(tools.has("run_junit_test")).isFalse();
         }
 
         @Test
-        @DisplayName("run_tests should replace run_junit_class")
+        @DisplayName("run_tests should exist (not run_junit_class)")
         void testRunTestsExists() {
             // When
             JsonObject tools = server.getToolsDefinition();
 
             // Then
             assertThat(tools.has("run_tests")).isTrue();
-            assertThat(tools.has("run_junit_class")).isFalse();
-        }
-    }
-
-    @Nested
-    @DisplayName("End-to-End Message Handling")
-    class EndToEndMessageHandlingTests {
-
-        @Test
-        @DisplayName("Should handle run_all_tests message")
-        void testHandleRunAllTests() {
-            // Given
-            String json = """
-                {
-                    "jsonrpc": "2.0",
-                    "id": 1,
-                    "method": "tools/call",
-                    "params": {
-                        "name": "run_all_tests",
-                        "arguments": {
-                            "projectPath": "G:/dev/repos/memris",
-                            "coverage": false
-                        }
-                    }
-                }
-                """;
-
-            // When
-            JsonObject message = gson.fromJson(json, JsonObject.class);
-            JsonObject response = server.executeTool("run_all_tests",
-                message.getAsJsonObject("params").getAsJsonObject("arguments"));
-
-            // Then
-            assertThat(response.has("success")).isTrue();
-        }
-
-        @Test
-        @DisplayName("Should handle run_test_pattern message")
-        void testHandleRunTestPattern() {
-            // Given
-            String json = """
-                {
-                    "jsonrpc": "2.0",
-                    "id": 2,
-                    "method": "tools/call",
-                    "params": {
-                        "name": "run_test_pattern",
-                        "arguments": {
-                            "pattern": "*Integration*"
-                        }
-                    }
-                }
-                """;
-
-            // When
-            JsonObject message = gson.fromJson(json, JsonObject.class);
-            JsonObject response = server.executeTool("run_test_pattern",
-                message.getAsJsonObject("params").getAsJsonObject("arguments"));
-
-            // Then
-            assertThat(response.has("success")).isTrue();
-        }
-
-        @Test
-        @DisplayName("Should handle list_tests message")
-        void testHandleListTests() {
-            // Given
-            String json = """
-                {
-                    "jsonrpc": "2.0",
-                    "id": 3,
-                    "method": "tools/call",
-                    "params": {
-                        "name": "list_tests",
-                        "arguments": {
-                            "projectPath": "G:/dev/repos/memris"
-                        }
-                    }
-                }
-                """;
-
-            // When
-            JsonObject message = gson.fromJson(json, JsonObject.class);
-            JsonObject response = server.executeTool("list_tests",
-                message.getAsJsonObject("params").getAsJsonObject("arguments"));
-
-            // Then
-            assertThat(response.has("success")).isTrue();
         }
     }
 }

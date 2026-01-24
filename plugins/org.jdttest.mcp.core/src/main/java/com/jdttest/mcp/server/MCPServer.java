@@ -291,7 +291,7 @@ public class MCPServer {
     /**
      * Executes a specific tool.
      */
-    private JsonObject executeTool(String toolName, JsonObject arguments) {
+    JsonObject executeTool(String toolName, JsonObject arguments) {
         JsonObject result = new JsonObject();
 
         switch (toolName) {
