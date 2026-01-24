@@ -75,19 +75,30 @@ Run a specific test method.
 
 #### 2. run_tests
 
-Run all tests in a test class.
+Run tests - either a specific class or all tests in a project.
 
 **Parameters:**
-- `className` (string, required): Fully qualified class name of the test class
+- `className` (string, optional): Fully qualified class name of the test class
+- `projectPath` (string, optional): Path to the project root
 - `coverage` (boolean, optional): Whether to collect code coverage (default: false)
 
-**Example:**
+**Either** `className` **or** `projectPath` **should be provided**. If neither is specified, runs all tests in the default project.
+
+**Examples:**
 ```json
+// Run a specific test class
 {
   "name": "run_tests",
   "arguments": {
-    "className": "com.example.CalculatorTest",
-    "coverage": false
+    "className": "com.example.CalculatorTest"
+  }
+}
+
+// Run all tests in a project
+{
+  "name": "run_tests",
+  "arguments": {
+    "projectPath": "/path/to/your/project"
   }
 }
 ```
@@ -96,10 +107,10 @@ Run all tests in a test class.
 
 #### 3. run_all_tests
 
-Run ALL tests in the project.
+Convenience alias for `run_tests` with `projectPath`. Runs all tests in the project.
 
 **Parameters:**
-- `projectPath` (string, optional): Path to the project root (defaults to configured project)
+- `projectPath` (string, optional): Path to the project root
 - `coverage` (boolean, optional): Whether to collect code coverage (default: false)
 
 **Example:**
@@ -107,8 +118,7 @@ Run ALL tests in the project.
 {
   "name": "run_all_tests",
   "arguments": {
-    "projectPath": "/path/to/your/project",
-    "coverage": false
+    "projectPath": "/path/to/your/project"
   }
 }
 ```

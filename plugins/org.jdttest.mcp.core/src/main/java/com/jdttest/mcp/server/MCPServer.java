@@ -309,14 +309,23 @@ public class MCPServer {
             case "run_tests": {
                 String className = arguments.has("className") ?
                     arguments.get("className").getAsString() : null;
+                String projectPath = arguments.has("projectPath") ?
+                    arguments.get("projectPath").getAsString() : null;
                 boolean withCoverage = arguments.has("coverage") &&
                     arguments.get("coverage").getAsBoolean();
 
-                if (className == null) {
-                    throw new IllegalArgumentException("className is required");
+                TestResult.TestResultsSummary summary;
+                if (className != null) {
+                    // Run specific class
+                    summary = testRunner.runClass(className, withCoverage);
+                } else if (projectPath != null) {
+                    // Run all tests in project
+                    summary = testRunner.runAllTests(projectPath);
+                } else {
+                    // Use default project path
+                    summary = testRunner.runAllTests();
                 }
 
-                TestResult.TestResultsSummary summary = testRunner.runClass(className, withCoverage);
                 result.addProperty("success", true);
                 result.addProperty("data", summary.toJson());
                 break;
@@ -487,24 +496,24 @@ public class MCPServer {
         runTest.add("inputSchema", runTestInput);
         tools.add("run_test", runTest);
 
-        // run_tests tool (generic, framework-agnostic)
+        // run_tests tool - Can run specific class OR all tests in project
         JsonObject runClass = new JsonObject();
         runClass.addProperty("name", "run_tests");
-        runClass.addProperty("description", "Run all tests in a test class");
+        runClass.addProperty("description", "Run tests - either a specific class or all tests in a project");
         JsonObject runClassInput = new JsonObject();
         runClassInput.addProperty("type", "object");
         JsonObject runClassProps = new JsonObject();
-        addStringProperty(runClassProps, "className", "Fully qualified class name of the test class");
+        addStringProperty(runClassProps, "className", "Fully qualified class name (optional - if not provided, uses projectPath)");
+        addStringProperty(runClassProps, "projectPath", "Path to the project root (optional - if not provided, uses className or default)");
         addBooleanProperty(runClassProps, "coverage", "Whether to collect code coverage", false);
         runClassInput.add("properties", runClassProps);
-        runClassInput.add("required", createJsonArray(List.of("className")));
         runClass.add("inputSchema", runClassInput);
         tools.add("run_tests", runClass);
 
-        // run_all_tests tool - NEW
+        // run_all_tests tool - Convenience alias for run_tests with projectPath
         JsonObject runAllTests = new JsonObject();
         runAllTests.addProperty("name", "run_all_tests");
-        runAllTests.addProperty("description", "Run ALL tests in the project");
+        runAllTests.addProperty("description", "Run ALL tests in the project (same as run_tests with projectPath)");
         JsonObject runAllTestsInput = new JsonObject();
         runAllTestsInput.addProperty("type", "object");
         JsonObject runAllTestsProps = new JsonObject();
