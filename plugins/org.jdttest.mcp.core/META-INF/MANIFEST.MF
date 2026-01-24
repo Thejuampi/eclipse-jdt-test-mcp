@@ -1,0 +1,30 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: Eclipse JDT Test MCP Core
+Bundle-SymbolicName: org.jdttest.mcp.core; singleton:=true
+Bundle-Version: 1.0.0.qualifier
+Bundle-Activator: com.jdttest.mcp.JdtTestMcpPlugin
+Bundle-Vendor: jdttest
+Bundle-RequiredExecutionEnvironment: JavaSE-21
+Require-Bundle: org.eclipse.core.runtime,
+ org.eclipse.jdt.core,
+ org.eclipse.jdt.launching,
+ org.junit.jupiter.api,
+ org.junit.platform.launcher
+Import-Package: com.google.gson,
+ com.google.gson.stream,
+ org.jacoco.core,
+ org.jacoco.core.analysis,
+ org.jacoco.core.data,
+ org.jacoco.core.instr,
+ org.jacoco.core.runtime,
+ org.osgi.framework,
+ org.slf4j
+Export-Package: com.jdttest.mcp,
+ com.jdttest.mcp.server,
+ com.jdttest.mcp.jdt,
+ com.jdttest.mcp.runner,
+ com.jdttest.mcp.coverage,
+ com.jdttest.mcp.model
+Bundle-ActivationPolicy: lazy
+Bundle-ClassPath: .
