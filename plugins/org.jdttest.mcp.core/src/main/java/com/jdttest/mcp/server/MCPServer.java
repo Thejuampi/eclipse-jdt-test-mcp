@@ -310,7 +310,7 @@ public class MCPServer {
                 String className = arguments.has("className") ?
                     arguments.get("className").getAsString() : null;
                 String projectPath = arguments.has("projectPath") ?
-                    arguments.get("projectPath").getAsString() : null;
+                    arguments.get("projectPath").getAsString() : ".";
                 boolean withCoverage = arguments.has("coverage") &&
                     arguments.get("coverage").getAsBoolean();
 
@@ -318,12 +318,9 @@ public class MCPServer {
                 if (className != null) {
                     // Run specific class
                     summary = testRunner.runClass(className, withCoverage);
-                } else if (projectPath != null) {
+                } else {
                     // Run all tests in project
                     summary = testRunner.runAllTests(projectPath);
-                } else {
-                    // Use default project path
-                    summary = testRunner.runAllTests();
                 }
 
                 result.addProperty("success", true);
@@ -383,7 +380,10 @@ public class MCPServer {
 
             case "run_all_tests": {
                 // Run all tests in the project
-                TestResult.TestResultsSummary summary = testRunner.runAllTests();
+                String projectPath = arguments.has("projectPath") ?
+                    arguments.get("projectPath").getAsString() : ".";  // Default to current directory
+
+                TestResult.TestResultsSummary summary = testRunner.runAllTests(projectPath);
                 result.addProperty("success", true);
                 result.addProperty("data", summary.toJson());
                 break;
@@ -409,7 +409,7 @@ public class MCPServer {
             case "list_tests": {
                 // List all discovered tests
                 String projectPath = arguments.has("projectPath") ?
-                    arguments.get("projectPath").getAsString() : "G:/dev/repos/memris";
+                    arguments.get("projectPath").getAsString() : ".";  // Default to current directory
 
                 com.google.gson.JsonArray tests = testRunner.listTests(projectPath);
                 result.addProperty("success", true);
@@ -435,7 +435,7 @@ public class MCPServer {
             case "compile_project": {
                 // Compile entire project
                 String projectPath = arguments.has("projectPath") ?
-                    arguments.get("projectPath").getAsString() : "G:/dev/repos/memris";
+                    arguments.get("projectPath").getAsString() : ".";  // Default to current directory
                 List<String> classpath = new ArrayList<>();
                 if (arguments.has("classpath") && arguments.get("classpath").isJsonArray()) {
                     arguments.getAsJsonArray("classpath").forEach(elem -> {
@@ -504,7 +504,7 @@ public class MCPServer {
         runClassInput.addProperty("type", "object");
         JsonObject runClassProps = new JsonObject();
         addStringProperty(runClassProps, "className", "Fully qualified class name (optional - if not provided, uses projectPath)");
-        addStringProperty(runClassProps, "projectPath", "Path to the project root (optional - if not provided, uses className or default)");
+        addStringProperty(runClassProps, "projectPath", "Path to the project root (optional, defaults to current directory)");
         addBooleanProperty(runClassProps, "coverage", "Whether to collect code coverage", false);
         runClassInput.add("properties", runClassProps);
         runClass.add("inputSchema", runClassInput);
@@ -517,7 +517,7 @@ public class MCPServer {
         JsonObject runAllTestsInput = new JsonObject();
         runAllTestsInput.addProperty("type", "object");
         JsonObject runAllTestsProps = new JsonObject();
-        addStringProperty(runAllTestsProps, "projectPath", "Path to the project root (optional, defaults to current project)");
+        addStringProperty(runAllTestsProps, "projectPath", "Path to the project root (optional, defaults to current directory)");
         addBooleanProperty(runAllTestsProps, "coverage", "Whether to collect code coverage", false);
         runAllTestsInput.add("properties", runAllTestsProps);
         runAllTests.add("inputSchema", runAllTestsInput);
@@ -544,7 +544,7 @@ public class MCPServer {
         JsonObject listTestsInput = new JsonObject();
         listTestsInput.addProperty("type", "object");
         JsonObject listTestsProps = new JsonObject();
-        addStringProperty(listTestsProps, "projectPath", "Path to the project root");
+        addStringProperty(listTestsProps, "projectPath", "Path to the project root (optional, defaults to current directory)");
         listTestsInput.add("properties", listTestsProps);
         listTests.add("inputSchema", listTestsInput);
         tools.add("list_tests", listTests);
@@ -556,7 +556,7 @@ public class MCPServer {
         JsonObject getClassInfoInput = new JsonObject();
         getClassInfoInput.addProperty("type", "object");
         JsonObject getClassInfoProps = new JsonObject();
-        addStringProperty(getClassInfoProps, "className", "Fully qualified class name");
+        addStringProperty(getClassInfoProps, "className", "Fully qualified class name (required)");
         getClassInfoInput.add("properties", getClassInfoProps);
         getClassInfoInput.add("required", createJsonArray(List.of("className")));
         getClassInfo.add("inputSchema", getClassInfoInput);
@@ -569,7 +569,7 @@ public class MCPServer {
         JsonObject compileProjectInput = new JsonObject();
         compileProjectInput.addProperty("type", "object");
         JsonObject compileProjectProps = new JsonObject();
-        addStringProperty(compileProjectProps, "projectPath", "Path to the project root");
+        addStringProperty(compileProjectProps, "projectPath", "Path to the project root (optional, defaults to current directory)");
         addArrayProperty(compileProjectProps, "classpath", "Additional classpath entries");
         compileProjectInput.add("properties", compileProjectProps);
         compileProject.add("inputSchema", compileProjectInput);

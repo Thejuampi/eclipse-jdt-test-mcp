@@ -79,10 +79,10 @@ Run tests - either a specific class or all tests in a project.
 
 **Parameters:**
 - `className` (string, optional): Fully qualified class name of the test class
-- `projectPath` (string, optional): Path to the project root
+- `projectPath` (string, optional): Path to the project root (defaults to current directory)
 - `coverage` (boolean, optional): Whether to collect code coverage (default: false)
 
-**Either** `className` **or** `projectPath` **should be provided**. If neither is specified, runs all tests in the default project.
+**Either** `className` **or** `projectPath` **should be provided**.
 
 **Examples:**
 ```json
@@ -110,7 +110,7 @@ Run tests - either a specific class or all tests in a project.
 Convenience alias for `run_tests` with `projectPath`. Runs all tests in the project.
 
 **Parameters:**
-- `projectPath` (string, optional): Path to the project root
+- `projectPath` (string, optional): Path to the project root (defaults to current directory)
 - `coverage` (boolean, optional): Whether to collect code coverage (default: false)
 
 **Example:**
@@ -149,7 +149,7 @@ Run tests matching a name/regex pattern.
 List all discovered test classes and methods.
 
 **Parameters:**
-- `projectPath` (string, optional): Path to the project root
+- `projectPath` (string, optional): Path to the project root (defaults to current directory)
 
 **Example:**
 ```json
@@ -185,7 +185,7 @@ Get metadata about a test class.
 Compile entire Java project.
 
 **Parameters:**
-- `projectPath` (string, optional): Path to the project root
+- `projectPath` (string, optional): Path to the project root (defaults to current directory)
 - `classpath` (array, optional): Additional classpath entries
 
 **Example:**
