@@ -23,6 +23,7 @@ Thumbs.db
 # Compiled classes
 bin/
 out/
+target/
 
 # Package files
 *.jar
